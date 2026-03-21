@@ -98,7 +98,7 @@ const Chart = ({
             }}
           >
             <CartesianGrid stroke="#f5f5f5" />
-            <Tooltip formatter={(value, name, props) => [value.toLocaleString(), name]} />
+            <Tooltip formatter={(value, name, props) => value ? [ value.toLocaleString(), name] : undefined} />
             <Legend />
 
             <XAxis
