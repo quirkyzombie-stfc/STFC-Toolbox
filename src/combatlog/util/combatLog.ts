@@ -1,4 +1,4 @@
-import { JournalsGetMessage, RawCombatLog, RawFleetData, RawFleetInfo } from "./inputTypes";
+import { CommunityModPlayerName, JournalsGetMessage, RawCombatLog, RawFleetData, RawFleetInfo } from "./inputTypes";
 import {
   ComponentLookupResult,
   GameData,
@@ -66,11 +66,22 @@ function getFleetData(ship: CombatLogShip, input: RawCombatLog): RawFleetData {
   return ship.side === "initiator" ? input.initiator_fleet_data : input.target_fleet_data;
 }
 
+function getPlayerDisplayName(playerId: string, names: { [id: string]: CommunityModPlayerName }): string {
+  const name = names[playerId];
+  if (typeof name === "string") {
+    return name;
+  } else if (typeof name === "object" && name !== null) {
+    return `[${name.alliance_tag}] ${name.name}`;
+  } else {
+    return "Unknown Player";
+  }
+}
+
 export function listFleetShips(
   fleetData: RawFleetData,
   side: Side,
   data: GameData,
-  names: { [id: string]: string },
+  names: { [id: string]: CommunityModPlayerName },
 ): CombatLogShip[] {
   const result: CombatLogShip[] = [];
   Object.keys(fleetData.deployed_fleets).forEach((fleetId, fleetIndex) => {
@@ -81,7 +92,7 @@ export function listFleetShips(
     const infoIndex = fleetData.ship_ids.findIndex((idx) => idx === shipId);
     const displayName =
       names[playerId] !== undefined
-        ? names[playerId]
+        ? getPlayerDisplayName(playerId, names)
         : side === "initiator"
           ? `Initiator ${fleetIndex + 1}`
           : `Target ${fleetIndex + 1}`;

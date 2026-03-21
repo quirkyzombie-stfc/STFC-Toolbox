@@ -4,11 +4,12 @@ export type Dictionary<Key extends string | number, Value> = { [key in Key]?: Va
 // Input JSON
 // ----------------------------------------------------------------------------
 
+export type CommunityModPlayerName = string | {alliance_name: string, alliance_tag: string, name: string};
 export interface JournalsGetMessage {
   journal: RawCombatLog;
 
   // Fields added by the community mod
-  names?: { [id: string]: string };
+  names?: { [id: string]: CommunityModPlayerName };
   type?: "battlelog";
 }
 
