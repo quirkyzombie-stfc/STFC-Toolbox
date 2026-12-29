@@ -101,7 +101,6 @@ export declare interface AllData {
   ship: { [id: number]: ShipDetail };
   skins: { [id: number]: unknown };
   research: { [id: number]: ResearchDetail };
-  system: { [id: number]: SystemDetail };
   building: { [id: number]: BuildingDetail };
   hostile: { [id: number]: HostileDetail };
   consumable: { [id: number]: unknown };
@@ -112,7 +111,6 @@ export declare interface AllData {
   ship_summary: Ship[];
   skins_summary: unknown[];
   research_summary: Research[];
-  system_summary: System[];
   building_summary: Building[];
   hostile_summary: Hostile[];
   consumable_summary: Consumable[];

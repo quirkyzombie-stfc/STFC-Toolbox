@@ -39,7 +39,7 @@ module.exports = {
     new CopyWebpackPlugin({
       patterns: [
         {
-          from: '*.json',
+          from: '*.json.gz',
           context: path.resolve(__dirname, 'game-data'),
           to: path.resolve(__dirname, 'dist', 'data', 'game-data'),
         },

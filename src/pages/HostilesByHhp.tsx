@@ -2,19 +2,13 @@ import * as React from "react";
 import { Frame } from "../components/Frame";
 import { SimpleTable } from "../components/SimpleTable";
 import { useQuery } from "@tanstack/react-query";
-import { GameData, lookupShipName, lookupSystemName } from "../combatlog/util/gameData";
+import { fetchGameData } from "../util/fetchGameData";
+import { lookupShipName, lookupSystemName } from "../combatlog/util/gameData";
 
 export function HostilesByHhp() {
   const gameData = useQuery({
     queryKey: ["game-data"],
-    queryFn: async () => {
-      const response = await fetch("/data/game-data/all.json");
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-      const body = (await response.json()) as GameData;
-      return body;
-    },
+    queryFn: fetchGameData,
   });
 
   const data = gameData.data;

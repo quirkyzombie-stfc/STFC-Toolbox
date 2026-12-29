@@ -1,5 +1,6 @@
 import fs, { mkdirSync } from "fs";
 import path from "path";
+import { gzipSync } from "zlib";
 import fetch from "node-fetch";
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -123,7 +124,7 @@ async function main() {
     {name: "ship", load_details: true},
     {name: "skins", load_details: false},
     {name: "research", load_details: true},
-    {name: "system", load_details: true},
+    // {name: "system", load_details: -- not used by the app
     {name: "building", load_details: true},
     {name: "hostile", load_details: true},
     {name: "consumable", load_details: false},
@@ -142,8 +143,11 @@ async function main() {
     }
   }
 
-  console.info(`Writing all.json file to ${outPath}`);
-  fs.writeFileSync(`${outPath}/all.json`, JSON.stringify(content));
+  // Only the compressed file is checked in (as game-data/all.json.gz)
+  console.info(`Writing all.json and all.json.gz files to ${outPath}`);
+  const json = JSON.stringify(content);
+  fs.writeFileSync(`${outPath}/all.json`, json);
+  fs.writeFileSync(`${outPath}/all.json.gz`, gzipSync(json, { level: 9 }));
   fs.writeFileSync(`${outPath}/all-pretty.json`, JSON.stringify(content, undefined, "  "));
 }
 

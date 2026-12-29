@@ -15,13 +15,9 @@ import {
   ListItemText,
   ListItemIcon,
 } from "@mui/material";
-import {
-  GameData,
-  lookupShipName,
-  lookupSystemName,
-  lookupTranslation,
-} from "../combatlog/util/gameData";
+import { lookupShipName, lookupSystemName, lookupTranslation } from "../combatlog/util/gameData";
 import { Frame } from "../components/Frame";
+import { fetchGameData } from "../util/fetchGameData";
 import AutoSizer from "react-virtualized-auto-sizer";
 import { ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import {
@@ -98,7 +94,11 @@ const Chart = ({
             }}
           >
             <CartesianGrid stroke="#f5f5f5" />
-            <Tooltip formatter={(value, name, props) => value ? [ value.toLocaleString(), name] : undefined} />
+            <Tooltip
+              formatter={(value, name, props) =>
+                value ? [value.toLocaleString(), name] : undefined
+              }
+            />
             <Legend />
 
             <XAxis
@@ -149,14 +149,7 @@ const Chart = ({
 export function ShipComparison() {
   const gameData = useQuery({
     queryKey: ["game-data"],
-    queryFn: async () => {
-      const response = await fetch("/data/game-data/all.json");
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-      const body = (await response.json()) as GameData;
-      return body;
-    },
+    queryFn: fetchGameData,
   });
   const [shipIdA, setShipIdA] = useState<number | undefined>(3426564736);
   const [shipIdB, setShipIdB] = useState<number | undefined>(701705952);
