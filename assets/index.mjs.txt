@@ -2,7 +2,7 @@ import http from 'http';
 import crypto from 'crypto';
 import fs from 'fs';
 
-const host = 'localhost';
+const host = '127.0.0.1';
 const port = 8081;
 
 const requestListener = (req, res) => {
