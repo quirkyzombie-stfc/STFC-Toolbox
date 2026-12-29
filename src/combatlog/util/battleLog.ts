@@ -47,6 +47,15 @@ export interface CombatLogRoundEventAttack {
   damage_iso_unmitigated: number;
   damage_iso_mitigated: number;
   damage_apex_mitigated: number;
+  // The fields below were added to the game in late 2026, and are 0 in older logs.
+  // The order of the "mitigated" fields is a guess, they were all 0 in the logs used to write this
+  // (except for rounding errors in the infusion one, which can be negative).
+  damage_std_crit_mitigated: number;
+  damage_iso_crit_mitigated: number;
+  damage_polaron_unmitigated: number;
+  damage_polaron_mitigated: number;
+  damage_infusion_unmitigated: number;
+  damage_infusion_mitigated: number;
   triggers: CombatLogRoundEventAbility[];
 }
 
@@ -252,8 +261,25 @@ function parseAttack(
       damage_iso_unmitigated: input.read(),
       damage_iso_mitigated: input.read(),
       damage_apex_mitigated: input.read(),
+      damage_std_crit_mitigated: 0,
+      damage_iso_crit_mitigated: 0,
+      damage_polaron_unmitigated: 0,
+      damage_polaron_mitigated: 0,
+      damage_infusion_unmitigated: 0,
+      damage_infusion_mitigated: 0,
       triggers: [],
     };
+    // Older logs end the list of numbers here.
+    // Note: the new values can be slightly negative, so check for the tags instead of the sign.
+    const next = input.peek();
+    if (next !== BattleLogEvents.OFFICER_ABILITIES_FIRING && next !== BattleLogEvents.END_ATTACK) {
+      result.damage_std_crit_mitigated = input.read();
+      result.damage_iso_crit_mitigated = input.read();
+      result.damage_polaron_unmitigated = input.read();
+      result.damage_polaron_mitigated = input.read();
+      result.damage_infusion_unmitigated = input.read();
+      result.damage_infusion_mitigated = input.read();
+    }
     while (input.peek() === BattleLogEvents.OFFICER_ABILITIES_FIRING) {
       result.triggers.push(...parseAbilities(input));
     }
@@ -283,6 +309,38 @@ function parseAbility(input: InputStream<number>, subject: number): CombatLogRou
     BattleLogEvents.FORBIDDEN_TECH_BUFF_APPLIED_END,
   ]);
   return result;
+}
+
+export interface AttackDamageTotals {
+  total: number;
+  std: number;
+  iso: number;
+  polaron: number;
+  infusion: number;
+}
+
+/**
+ * Outgoing damage (before any mitigation) of an attack, by damage type.
+ * The log does not contain the standard damage, it's whatever is not explained by the other types.
+ */
+export function getAttackDamageTotals(event: CombatLogRoundEventAttack): AttackDamageTotals {
+  const iso =
+    event.damage_iso_unmitigated + event.damage_iso_mitigated + event.damage_iso_crit_mitigated;
+  const polaron = event.damage_polaron_unmitigated + event.damage_polaron_mitigated;
+  const infusion = event.damage_infusion_unmitigated + event.damage_infusion_mitigated;
+  const total =
+    event.damage_taken_hull +
+    event.damage_taken_shield +
+    event.damage_std_mitigated +
+    event.damage_iso_mitigated +
+    event.damage_std_crit_mitigated +
+    event.damage_iso_crit_mitigated +
+    event.damage_apex_mitigated +
+    event.damage_polaron_mitigated +
+    event.damage_infusion_mitigated;
+  const std = total - iso - polaron - infusion;
+  // Damage taken is rounded to integers, so an attack without standard damage can leave a tiny rest.
+  return { total, std: Math.abs(std) < 1 ? 0 : std, iso, polaron, infusion };
 }
 
 export function parseBattleLog(data: number[]): CombatLogRound[] {

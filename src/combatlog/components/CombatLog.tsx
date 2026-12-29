@@ -23,6 +23,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 
 import { Frame } from "../../components/Frame";
 import { DropZone } from "../../components/DropZone";
+import { fetchGameData } from "../../util/fetchGameData";
 
 import {
   CombatLogParsedData,
@@ -145,14 +146,7 @@ export function CombatLogNew() {
   // Loading of the game data
   const gameData = useQuery({
     queryKey: ["game-data"],
-    queryFn: async () => {
-      const response = await fetch("/data/game-data/all.json");
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-      const body = (await response.json()) as GameData;
-      return body;
-    },
+    queryFn: fetchGameData,
     enabled: logData !== undefined,
   });
 
@@ -212,6 +206,18 @@ export function CombatLogNew() {
                     here
                   </a>{" "}
                   to download a self-contained server.
+                </li>
+                <li>
+                  Add the server to the mod config. The token must not be empty, but can be any
+                  text:
+                  <pre>
+                    {[
+                      "[sync.targets.localhost]",
+                      "url = 'http://127.0.0.1:8081' # Node server",
+                      "# url = 'http://127.0.0.1:3002' # self-contained server",
+                      "token = 'local'",
+                    ].join("\n")}
+                  </pre>
                 </li>
               </ul>
             </li>

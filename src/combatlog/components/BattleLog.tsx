@@ -4,6 +4,7 @@ import { ShipComponentWeapon } from "../../util/gameData";
 import {
   CombatLogParsedData,
   GameData,
+  getAttackDamageTotals,
   getWeaponDamageType,
   lookupBattleLogAbility,
   lookupComponent,
@@ -16,7 +17,8 @@ export interface BattleLogProps {
   data: GameData;
   csv: boolean;
 }
-const roundTo2Digits = (x: number) => Math.round((x + Number.EPSILON) * 100.0) / 100.0;
+// Note: adding 0 turns -0 into 0
+const roundTo2Digits = (x: number) => Math.round((x + Number.EPSILON) * 100.0) / 100.0 + 0;
 
 export const BattleLog = ({ parsedData, input, data, csv }: BattleLogProps) => {
   const tableData: (string | number | undefined)[][] = parsedData.battleLog.flatMap(
@@ -40,12 +42,7 @@ export const BattleLog = ({ parsedData, input, data, csv }: BattleLogProps) => {
             case "attack": {
               const weapon = lookupComponent(event.weapon, data);
               const weaponData = weapon?.component.data as ShipComponentWeapon | undefined;
-              const totalDamage =
-                event.damage_std_mitigated +
-                event.damage_taken_shield +
-                event.damage_taken_hull +
-                event.damage_iso_mitigated +
-                event.damage_apex_mitigated;
+              const damage = getAttackDamageTotals(event);
               return [
                 [
                   roundId + 1,
@@ -55,13 +52,20 @@ export const BattleLog = ({ parsedData, input, data, csv }: BattleLogProps) => {
                   "ATTACK",
                   parsedData.shipById[event.target].displayName,
                   weapon?.displayName,
-                  weaponData ? getWeaponDamageType(weaponData) : undefined,
-                  roundTo2Digits(
-                    totalDamage - event.damage_iso_unmitigated - event.damage_iso_mitigated,
-                  ),
+                  damage.polaron > 0
+                    ? "POLARON"
+                    : weaponData
+                      ? getWeaponDamageType(weaponData)
+                      : undefined,
+                  roundTo2Digits(damage.std),
                   roundTo2Digits(event.damage_std_mitigated),
-                  roundTo2Digits(event.damage_iso_unmitigated + event.damage_iso_mitigated),
+                  roundTo2Digits(damage.iso),
                   roundTo2Digits(event.damage_iso_mitigated),
+                  roundTo2Digits(damage.polaron),
+                  roundTo2Digits(event.damage_polaron_mitigated),
+                  roundTo2Digits(damage.infusion),
+                  roundTo2Digits(event.damage_infusion_mitigated),
+                  roundTo2Digits(event.damage_std_crit_mitigated + event.damage_iso_crit_mitigated),
                   roundTo2Digits(event.damage_apex_mitigated),
                   event.damage_taken_shield,
                   event.damage_taken_hull,
@@ -139,6 +143,11 @@ export const BattleLog = ({ parsedData, input, data, csv }: BattleLogProps) => {
     { label: "Std Damage mitigated", align: "left" },
     { label: "Iso damage", align: "left" },
     { label: "Iso damage mitigated", align: "left" },
+    { label: "Polaron damage", align: "left" },
+    { label: "Polaron damage mitigated", align: "left" },
+    { label: "Infusion damage", align: "left" },
+    { label: "Infusion damage mitigated", align: "left" },
+    { label: "Damage crit mitigated", align: "left" },
     { label: "Damage apex mitigated", align: "left" },
     { label: "Damage to SHP", align: "left" },
     { label: "Damage to HHP", align: "left" },

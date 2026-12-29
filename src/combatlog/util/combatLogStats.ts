@@ -2,7 +2,9 @@ import {
   CombatLogParsedData,
   CombatLogRound,
   CombatLogShip,
+  getAttackDamageTotals,
   getWeaponDamageType,
+  WeaponDamageType,
 } from "./combatLog";
 import { lookupComponent, GameData } from "./combatLog";
 import type { ShipComponentWeapon } from "../../util/gameData";
@@ -26,12 +28,17 @@ export interface DamageSample {
   iso_damage: number;
   iso_mitigated: number;
   iso_mitigation: number; // In percent
+  polaron_damage: number;
+  polaron_mitigated: number;
+  infusion_damage: number;
+  infusion_mitigated: number;
+  crit_mitigated: number;
   apex_mitigated: number;
   apex_mitigation: number; // In percent
   all_mitigation: number; // In percent
   base_min: number; // Base damage
   base_max: number; // Base damage
-  std_damage_type?: "ENERGY" | "KINETIC";
+  std_damage_type?: WeaponDamageType;
 }
 
 export interface HitPointSample {
@@ -213,14 +220,10 @@ export function gatherStats(
             const weapon = getWeaponStats(result, event.ship, event.weapon);
 
             // Compute attack properties
-            const damage_total =
-              event.damage_taken_hull +
-              event.damage_taken_shield +
-              event.damage_std_mitigated +
-              event.damage_iso_mitigated +
-              event.damage_apex_mitigated;
-            const damage_iso_total = event.damage_iso_unmitigated + event.damage_iso_mitigated;
-            const damage_std_total = damage_total - damage_iso_total;
+            const damage = getAttackDamageTotals(event);
+            const damage_total = damage.total;
+            const damage_iso_total = damage.iso;
+            const damage_std_total = damage.std;
             const damage_before_apex =
               event.damage_taken_hull + event.damage_taken_shield + event.damage_apex_mitigated;
 
@@ -239,6 +242,11 @@ export function gatherStats(
               std_mitigation: event.damage_std_mitigated / damage_std_total,
               iso_mitigated: event.damage_iso_mitigated,
               iso_mitigation: event.damage_iso_mitigated / damage_iso_total,
+              polaron_damage: damage.polaron,
+              polaron_mitigated: event.damage_polaron_mitigated,
+              infusion_damage: damage.infusion,
+              infusion_mitigated: event.damage_infusion_mitigated,
+              crit_mitigated: event.damage_std_crit_mitigated + event.damage_iso_crit_mitigated,
               apex_mitigated: event.damage_apex_mitigated,
               apex_mitigation: event.damage_apex_mitigated / damage_before_apex,
               all_mitigation:
@@ -246,7 +254,11 @@ export function gatherStats(
               base_min: damage_base_min,
               base_max: damage_base_max,
               std_damage_type:
-                weaponComponent !== undefined ? getWeaponDamageType(weaponComponent) : undefined,
+                damage.polaron > 0
+                  ? "POLARON"
+                  : weaponComponent !== undefined
+                    ? getWeaponDamageType(weaponComponent)
+                    : undefined,
             };
 
             attacker.damageOut.push(damageSample);

@@ -394,8 +394,19 @@ export function lookupBuff(
   };
 }
 
-export function getWeaponDamageType(weapon: ShipComponentWeapon) {
-  return weapon.weapon_type === 1 ? "ENERGY" : "KINETIC";
+export type WeaponDamageType = "ENERGY" | "KINETIC" | "POLARON";
+
+export function getWeaponDamageType(weapon: ShipComponentWeapon): WeaponDamageType | undefined {
+  switch (weapon.weapon_type) {
+    case 1:
+      return "ENERGY";
+    case 2:
+      return "KINETIC";
+    case 6:
+      return "POLARON";
+    default:
+      return undefined;
+  }
 }
 
 export function getHullType(id: number) {
