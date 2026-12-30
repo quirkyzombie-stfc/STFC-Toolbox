@@ -117,6 +117,10 @@ export declare interface AllData {
   //mission_summary: unknown[];
   forbidden_tech_summary: ForbiddenTech[];
   resource_summary: Resource[];
+  // Added manually from the API (planetary_base/summary + planetary_base/<id> details),
+  // see tools/stfc.space/src/index.ts
+  planetary_base_summary?: PlanetaryBaseSummary[];
+  planetary_base?: { [id: number]: PlanetaryBaseDetail };
 }
 
 export declare interface ApiTranslation {
@@ -174,6 +178,39 @@ declare interface BuildingDetailLevel {
   stats?: {
     [key: string]: number;
   } | null;
+}
+
+export declare interface PlanetaryBaseSummary {
+  id: number;
+  art_id: number;
+  building_name: string;
+  ref: string;
+  id_refs: unknown;
+  rarity: number;
+  size: number;
+  building_type: number;
+  category: number;
+  buff_ids: number[];
+  [key: string]: unknown;
+}
+
+export declare interface PlanetaryBaseDetail {
+  id: number;
+  building_name: string;
+  buff_ids: number[];
+  buffs: {
+    id: number;
+    index: number | null;
+    value_is_percentage: boolean;
+    values: { value: number; chance: number }[];
+    art_id: number;
+    loca_id: number;
+    show_percentage: boolean;
+    value_type: number | boolean;
+    [key: string]: unknown;
+  }[];
+  levels: unknown[];
+  [key: string]: unknown;
 }
 
 export declare interface Consumable {

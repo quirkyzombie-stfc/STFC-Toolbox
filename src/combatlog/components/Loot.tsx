@@ -29,6 +29,8 @@ function sortKey(buff: BuffLookupResult): string {
       return `3.${buff.activator_id}.${buff.buff_id}`;
     case "consumable":
       return `3.${buff.activator_id}.${buff.buff_id}`;
+    case "planetary_base":
+      return `5.${buff.activator_id}.${buff.buff_id}`;
     case "other":
       return `8.${buff.activator_id}.${buff.buff_id}`;
     case undefined:
