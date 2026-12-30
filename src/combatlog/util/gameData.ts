@@ -10,6 +10,7 @@ import type {
   BuildingDetail,
   Resource,
   ForbiddenTechDetail,
+  PlanetaryBaseDetail,
 } from "../../util/gameData";
 import { HullType } from "./constants";
 
@@ -142,6 +143,7 @@ export interface BuffLookupResult {
     | BuffLookupResultOfficer
     | BuffLookupResultBuilding
     | BuffLookupResultOther
+    | BuffLookupResultPlanetaryBase
     | BuffLookupResultConsumable
     | BuffLookupResultForbiddenTech
     | undefined;
@@ -150,6 +152,11 @@ export interface BuffLookupResult {
 interface BuffLookupResultOther {
   type: "other";
   details: undefined;
+}
+
+interface BuffLookupResultPlanetaryBase {
+  type: "planetary_base";
+  details: PlanetaryBaseDetail | undefined;
 }
 
 interface BuffLookupResultConsumable {
@@ -350,6 +357,27 @@ export function lookupBuff(
     };
   }
 
+  // Planetary bases: base buildings grant fleet-wide buffs. In that case the
+  // activator_id is the planetary base id and the buff_id one of its buff_ids.
+  // Note: planetary base ids and component loca_ids live in different id spaces
+  // and can collide (e.g. id 22003 is both "Crew Quarters" and a torpedo launcher),
+  // so this check must come from the planetary_base data, not the translations.
+  const planetaryBase = data.planetary_base_summary?.find((b) => b.id === activator_id);
+  if (planetaryBase !== undefined && planetaryBase.buff_ids?.includes(buff_id)) {
+    return {
+      buff_id,
+      activator_id,
+      activatorDisplayName: planetaryBase.building_name,
+      buffDisplayName: unknownId(buff_id),
+      data: {
+        type: "planetary_base",
+        // The detail record contains the per-level buff values (buffs[].values);
+        // the buff name itself has no reliable translation in the API data.
+        details: data.planetary_base?.[activator_id],
+      },
+    };
+  }
+
   // Other: try to find activator in research (e.g., Bajoran favors)
   {
     const buffDisplayName = lookupTranslation(data.translations.research, activator_id, "name");
@@ -367,8 +395,12 @@ export function lookupBuff(
     }
   }
 
-  // Consumables
-  const consumable = data.consumable_summary.find((c) => c.id == buff_id);
+  // Consumables. Note: the log contains the buff id of the consumable, which
+  // is not always identical to the consumable's own id (e.g. buff id 1007758768
+  // belongs to consumable 2860880688).
+  const consumable = data.consumable_summary.find(
+    (c) => c.buff?.id == buff_id || c.id == buff_id,
+  );
   if (consumable !== undefined) {
     const buffDisplayName =
       lookupTranslation(data.translations.consumables, consumable.loca_id, "consumable_name") ||

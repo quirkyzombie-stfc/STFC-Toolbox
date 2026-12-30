@@ -131,6 +131,10 @@ async function main() {
     // {name: "mission", load_details: -- we don't care about these
     {name: "forbidden_tech", load_details: true},
     {name: "resource", load_details: false},
+    // Planetary base buildings grant fleet buffs; combat logs reference them by id.
+    // The details contain the per-level buff values (the buff names themselves are
+    // not reliably translatable in the API data, see planetary_base/<id>.json buffs[].loca_id).
+    {name: "planetary_base", load_details: true},
   ];
   for (const summaryRow of summaries) {
     const summary = summaryRow.name;

@@ -28,6 +28,8 @@ function sortKey(buff: BuffLookupResult): string {
       return `3.${buff.activator_id}.${buff.buff_id}`;
     case "consumable":
       return `4.${buff.activator_id}.${buff.buff_id}`;
+    case "planetary_base":
+      return `5.${buff.activator_id}.${buff.buff_id}`;
     case "other":
       return `8.${buff.activator_id}.${buff.buff_id}`;
     case undefined:
@@ -47,7 +49,22 @@ export const Buffs = ({ parsedData, input, data, csv }: BuffsProps) => {
       (v, i, a) =>
         a.find((v2) => v.buff_id == v2.buff_id && v.activator_id == v2.activator_id) === v,
     )
-    .map(({ buff_id, activator_id }) => lookupBuff(buff_id, activator_id, data))
+    .map(({ buff_id, activator_id }) => {
+      const buff = lookupBuff(buff_id, activator_id, data);
+      // Some buffs in newer logs are applied by a ship itself; the activator_id
+      // is then the instance-specific ship id from the fleet data, which cannot
+      // be resolved from the game data alone.
+      if (buff.data === undefined) {
+        const ship = ships.find((s) => s.shipId === activator_id);
+        if (ship !== undefined) {
+          return {
+            ...buff,
+            activatorDisplayName: getShipName(ship, input, data) || ship.displayName,
+          };
+        }
+      }
+      return buff;
+    })
     .sort((a, b) => {
       const keyA = sortKey(a);
       const keyB = sortKey(b);
@@ -76,6 +93,8 @@ export const Buffs = ({ parsedData, input, data, csv }: BuffsProps) => {
             case "building":
               return `${maxRank}`;
             case "other":
+              return `${maxRank}`;
+            case "planetary_base":
               return `${maxRank}`;
             case "consumable":
               return `${maxRank}`;

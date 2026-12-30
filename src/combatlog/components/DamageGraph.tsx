@@ -13,7 +13,8 @@ export interface DamageGraphProps {
   csv: boolean;
 }
 
-const percent = (x: number) => `${roundTo2Digits(100 * x)}%`;
+const percent = (x: number) =>
+  Number.isFinite(x) ? `${roundTo2Digits(100 * x)}%` : "";
 
 export const DamageGraph = ({ parsedData, input, data, csv }: DamageGraphProps) => {
   const ships = parsedData.allShips;
@@ -71,13 +72,37 @@ export const DamageGraph = ({ parsedData, input, data, csv }: DamageGraphProps) 
       (x) => true,
       (x) => x.iso_damage,
     ).sum;
-    const totalDamage = stdDamage + isoDamage;
     const isoMitigated = getStats(
       parsedData.stats.ships[currentShip.shipId].damageOut,
       (x) => true,
       (x) => x.iso_mitigated,
     ).sum;
-    const nonMitigated = stdDamage - stdMitigated + isoDamage - isoMitigated;
+    const polaronDamage = getStats(
+      parsedData.stats.ships[currentShip.shipId].damageOut,
+      (x) => true,
+      (x) => x.polaron_damage,
+    ).sum;
+    const polaronMitigated = getStats(
+      parsedData.stats.ships[currentShip.shipId].damageOut,
+      (x) => true,
+      (x) => x.polaron_mitigated,
+    ).sum;
+    const infusionDamage = getStats(
+      parsedData.stats.ships[currentShip.shipId].damageOut,
+      (x) => true,
+      (x) => x.infusion_damage,
+    ).sum;
+    const infusionMitigated = getStats(
+      parsedData.stats.ships[currentShip.shipId].damageOut,
+      (x) => true,
+      (x) => x.infusion_mitigated,
+    ).sum;
+    const stdNonMitigated = stdDamage - stdMitigated;
+    const isoNonMitigated = isoDamage - isoMitigated;
+    const polaronNonMitigated = polaronDamage - polaronMitigated;
+    const infusionNonMitigated = infusionDamage - infusionMitigated;
+    const nonMitigated =
+      stdNonMitigated + isoNonMitigated + polaronNonMitigated + infusionNonMitigated;
     const hhpDamage = getStats(
       parsedData.stats.ships[currentShip.shipId].damageOut,
       (x) => true,
@@ -93,7 +118,7 @@ export const DamageGraph = ({ parsedData, input, data, csv }: DamageGraphProps) 
     const y0 = 100;
     const m = 20;
     const minNodeHeight = 40;
-    const s = 800 / Math.max(stdDamage + isoDamage, 1e-6);
+    const s = 800 / Math.max(stdDamage + isoDamage + polaronDamage + infusionDamage, 1e-6);
 
     interface NodeCoords {
       x0: number;
@@ -112,7 +137,7 @@ export const DamageGraph = ({ parsedData, input, data, csv }: DamageGraphProps) 
     function nodeAt(x: number, y0: number, h: number): NodeCoords {
       return {
         x0: x,
-        x1: x + 100,
+        x1: x + 150,
         y0: y0,
         y1: y0 + Math.max(h, minNodeHeight),
       };
@@ -136,57 +161,93 @@ export const DamageGraph = ({ parsedData, input, data, csv }: DamageGraphProps) 
         rightY1: right.y0 + rightY1 * rightH,
       };
     }
+    // Links are collected and drawn before the nodes, so nodes are never
+    // covered by link areas. Links with non-finite coordinates (e.g. from a
+    // division by zero) are skipped entirely.
+    const pendingLinks: (() => void)[] = [];
+    const pendingNodes: (() => void)[] = [];
     function drawNode(c: NodeCoords, label1: string, label2: string) {
-      const xM = (c.x0 + c.x1) / 2;
-      const yM = (c.y0 + c.y1) / 2;
+      pendingNodes.push(() => {
+        const xM = (c.x0 + c.x1) / 2;
+        const yM = (c.y0 + c.y1) / 2;
 
-      const context = d3.path();
-      context.moveTo(c.x0, c.y0);
-      context.lineTo(c.x1, c.y0);
-      context.lineTo(c.x1, c.y1);
-      context.lineTo(c.x0, c.y1);
-      context.closePath();
+        const context = d3.path();
+        context.moveTo(c.x0, c.y0);
+        context.lineTo(c.x1, c.y0);
+        context.lineTo(c.x1, c.y1);
+        context.lineTo(c.x0, c.y1);
+        context.closePath();
 
-      svg
-        .append("path")
-        .attr("fill", "#9ecae1")
-        .style("stroke", "black")
-        .attr("d", context as any);
-      svg
-        .append("text")
-        .text(label1)
-        .attr("text-anchor", "middle")
-        .attr("x", xM)
-        .attr("y", yM)
-        .attr("dy", -10);
-      svg
-        .append("text")
-        .text(label2)
-        .attr("text-anchor", "middle")
-        .attr("x", xM)
-        .attr("y", yM)
-        .attr("dy", 10);
+        svg
+          .append("path")
+          .attr("fill", "#9ecae1")
+          .style("stroke", "black")
+          .attr("d", context as any);
+        svg
+          .append("text")
+          .text(label1)
+          .attr("text-anchor", "middle")
+          .attr("x", xM)
+          .attr("y", yM)
+          .attr("dy", -10)
+          .attr("font-size", 13)
+          .style("paint-order", "stroke")
+          .attr("stroke", "white")
+          .attr("stroke-width", 3)
+          .attr("stroke-linejoin", "round");
+        svg
+          .append("text")
+          .text(label2)
+          .attr("text-anchor", "middle")
+          .attr("x", xM)
+          .attr("y", yM)
+          .attr("dy", 10)
+          .attr("font-size", 13)
+          .style("paint-order", "stroke")
+          .attr("stroke", "white")
+          .attr("stroke-width", 3)
+          .attr("stroke-linejoin", "round");
+      });
     }
     function drawLink(c: LinkCoords, label: string) {
-      const context = d3.path();
-      const xM = (c.leftX + c.rightX) / 2;
-      const yM = (c.leftY0 + c.leftY1 + c.rightY0 + c.rightY1) / 4;
-      context.moveTo(c.leftX, c.leftY0);
-      context.bezierCurveTo(xM, c.leftY0, xM, c.rightY0, c.rightX, c.rightY0);
-      context.lineTo(c.rightX, c.rightY1);
-      context.bezierCurveTo(xM, c.rightY1, xM, c.leftY1, c.leftX, c.leftY1);
-      context.closePath();
+      if (
+        !Number.isFinite(
+          c.leftX + c.leftY0 + c.leftY1 + c.rightX + c.rightY0 + c.rightY1,
+        )
+      ) {
+        return;
+      }
+      pendingLinks.push(() => {
+        const context = d3.path();
+        const xM = (c.leftX + c.rightX) / 2;
+        const yM = (c.leftY0 + c.leftY1 + c.rightY0 + c.rightY1) / 4;
+        context.moveTo(c.leftX, c.leftY0);
+        context.bezierCurveTo(xM, c.leftY0, xM, c.rightY0, c.rightX, c.rightY0);
+        context.lineTo(c.rightX, c.rightY1);
+        context.bezierCurveTo(xM, c.rightY1, xM, c.leftY1, c.leftX, c.leftY1);
+        context.closePath();
 
-      svg
-        .append("path")
-        .attr("fill", "#deebf7")
-        .style("stroke", "black")
-        .attr("d", context as any);
-      svg.append("text").text(label).attr("text-anchor", "middle").attr("x", xM).attr("y", yM);
+        svg
+          .append("path")
+          .attr("fill", "#deebf7")
+          .style("stroke", "black")
+          .attr("d", context as any);
+        svg
+          .append("text")
+          .text(label)
+          .attr("text-anchor", "middle")
+          .attr("x", xM)
+          .attr("y", yM)
+          .attr("font-size", 12)
+          .style("paint-order", "stroke")
+          .attr("stroke", "white")
+          .attr("stroke-width", 3)
+          .attr("stroke-linejoin", "round");
+      });
     }
 
-    const width = 1500;
-    const height = 1200;
+    const width = 1750;
+    const height = 1500;
     const format = d3.format(",.0f");
 
     svg.selectAll("*").remove();
@@ -197,99 +258,200 @@ export const DamageGraph = ({ parsedData, input, data, csv }: DamageGraphProps) 
       .attr("viewBox", [0, 0, width, height])
       .attr("style", "max-width: 100%; height: auto;");
 
-    const nodeHitDmg = nodeAt(400, y0, hitStdDmg * s);
-    const nodeCritDmg = nodeAt(400, nodeHitDmg.y1 + m, critStdDmg * s);
-    const nodeHitBase = nodeAt(200, (nodeHitDmg.y0 + nodeHitDmg.y1) / 2 - 100, 200);
-    const nodeCritBase = nodeAt(200, (nodeCritDmg.y0 + nodeCritDmg.y1) / 2 - 100, 200);
-    const nodeAttacks = nodeAt(0, (nodeHitBase.y1 + nodeCritBase.y0) / 2 - 100, 200);
-    const nodeStdDmg = nodeAt(600, y0, stdDamage * s);
-    const nodeIsoDmg = nodeAt(600, nodeStdDmg.y1 + 4 * m, isoDamage * s);
-    const nodeStdMit = nodeAt(1200, y0, stdMitigated * s);
-    const nodeStdNonMit = nodeAt(800, nodeStdMit.y1 + m, (stdDamage - stdMitigated) * s);
-    const nodeIsoNonMit = nodeAt(800, nodeStdNonMit.y1 + 2 * m, (isoDamage - isoMitigated) * s);
-    const nodeIsoMit = nodeAt(1200, nodeIsoNonMit.y1 + m, isoMitigated * s);
-    const nodeNonMit = nodeAt(1000, nodeStdNonMit.y0 + m / 2, nonMitigated * s);
-    const nodeShp = nodeAt(1200, nodeStdNonMit.y0, shpDamage * s);
-    const nodeHhp = nodeAt(1200, nodeShp.y1 + m, hhpDamage * s);
+    const nodeHitDmg = nodeAt(500, y0, hitStdDmg * s);
+    const nodeCritDmg = nodeAt(500, nodeHitDmg.y1 + m, critStdDmg * s);
+    // The base damage nodes are stacked instead of centered on the (potentially
+    // tiny) hit/crit damage nodes, which made them overlap each other.
+    const nodeHitBase = nodeAt(250, y0, 200);
+    const nodeCritBase = nodeAt(250, nodeHitBase.y1 + m, 200);
+    const nodeAttacks = nodeAt(0, (nodeHitBase.y0 + nodeCritBase.y1) / 2 - 100, 200);
+
+    // Damage types by source (x=750): standard, iso, polaron, infusion
+    const nodeStdDmg = nodeAt(750, y0, stdDamage * s);
+    const nodeIsoDmg = nodeAt(750, nodeStdDmg.y1 + 6 * m, isoDamage * s);
+    const nodePolDmg = nodeAt(750, nodeIsoDmg.y1 + 6 * m, polaronDamage * s);
+    const nodeInfDmg = nodeAt(750, nodePolDmg.y1 + 6 * m, infusionDamage * s);
+
+    // Mitigated endpoints by damage type (x=1000, top). They sit directly right
+    // of the damage type nodes so the mitigated links stay short and never pass
+    // over the non-mitigated column (which used to happen when the endpoints
+    // were placed all the way at x=1550).
+    const nodeStdMit = nodeAt(1000, y0, stdMitigated * s);
+    const nodeIsoMit = nodeAt(1000, nodeStdMit.y1 + m, isoMitigated * s);
+    const nodePolMit = nodeAt(1000, nodeIsoMit.y1 + m, polaronMitigated * s);
+    const nodeInfMit = nodeAt(1000, nodePolMit.y1 + m, infusionMitigated * s);
+
+    // Non-mitigated parts of each damage type (x=1000, below the mitigated ones)
+    const nodeStdNonMit = nodeAt(1000, nodeInfMit.y1 + 4 * m, stdNonMitigated * s);
+    const nodeIsoNonMit = nodeAt(1000, nodeStdNonMit.y1 + m, isoNonMitigated * s);
+    const nodePolNonMit = nodeAt(1000, nodeIsoNonMit.y1 + m, polaronNonMitigated * s);
+    const nodeInfNonMit = nodeAt(1000, nodePolNonMit.y1 + m, infusionNonMitigated * s);
+
+    // Total non-mitigated damage (x=1250)
+    const nodeNonMit = nodeAt(1250, nodeStdNonMit.y0 + m / 2, nonMitigated * s);
+
+    // Damage that actually landed (x=1500)
+    const nodeShp = nodeAt(1500, nodeNonMit.y0, shpDamage * s);
+    const nodeHhp = nodeAt(1500, nodeShp.y1 + m, hhpDamage * s);
 
     drawNode(nodeAttacks, `${attacks}`, `shots`);
 
-    drawLink(
-      linkBetween(nodeAttacks, 0, hits / attacks, nodeHitBase, 0, 1),
-      percent(hits / attacks),
-    );
-    drawLink(
-      linkBetween(nodeAttacks, hits / attacks, 1, nodeCritBase, 0, 1),
-      percent(crits / attacks),
-    );
+    if (attacks > 0) {
+      drawLink(
+        linkBetween(nodeAttacks, 0, hits / attacks, nodeHitBase, 0, 1),
+        percent(hits / attacks),
+      );
+      drawLink(
+        linkBetween(nodeAttacks, hits / attacks, 1, nodeCritBase, 0, 1),
+        percent(crits / attacks),
+      );
+    }
 
     drawNode(nodeHitBase, `${shortNumber(hitBaseDmg)}`, `hit base dmg`);
     drawNode(nodeCritBase, `${shortNumber(critBaseDmg)}`, `crit base dmg`);
 
     drawLink(
       linkBetween(nodeHitBase, 0, 1, nodeHitDmg, 0, 1),
-      `x${(hitStdDmg / hitBaseDmg).toFixed(3)}`,
+      hitBaseDmg > 0 ? `x${(hitStdDmg / hitBaseDmg).toFixed(3)}` : "",
     );
     drawLink(
       linkBetween(nodeCritBase, 0, 1, nodeCritDmg, 0, 1),
-      `x${(critStdDmg / critBaseDmg).toFixed(3)}`,
+      critBaseDmg > 0 ? `x${(critStdDmg / critBaseDmg).toFixed(3)}` : "",
     );
 
     drawNode(nodeHitDmg, `${shortNumber(hitStdDmg)}`, `hit std dmg`);
     drawNode(nodeCritDmg, `${shortNumber(critStdDmg)}`, `crit std dmg`);
 
-    drawLink(linkBetween(nodeHitDmg, 0, 1, nodeStdDmg, 0, hitStdDmg / stdDamage), "");
-    drawLink(linkBetween(nodeCritDmg, 0, 1, nodeStdDmg, hitStdDmg / stdDamage, 1), "");
+    if (stdDamage > 0) {
+      drawLink(linkBetween(nodeHitDmg, 0, 1, nodeStdDmg, 0, hitStdDmg / stdDamage), "");
+      drawLink(linkBetween(nodeCritDmg, 0, 1, nodeStdDmg, hitStdDmg / stdDamage, 1), "");
+    }
 
     drawNode(nodeStdDmg, `${shortNumber(stdDamage)}`, `std dmg`);
-    //drawLink(undefined, `x${(isoDamage/stdDamage).toFixed(3)}`);
     drawNode(nodeIsoDmg, `${shortNumber(isoDamage)}`, `iso dmg`);
+    drawNode(nodePolDmg, `${shortNumber(polaronDamage)}`, `polaron dmg`);
+    drawNode(nodeInfDmg, `${shortNumber(infusionDamage)}`, `infusion dmg`);
 
-    drawLink(
-      linkBetween(nodeStdDmg, 0, stdMitigated / stdDamage, nodeStdMit, 0, 1),
-      percent(stdMitigated / stdDamage),
-    );
-    drawLink(
-      linkBetween(nodeStdDmg, stdMitigated / stdDamage, 1, nodeStdNonMit, 0, 1),
-      percent(1 - stdMitigated / stdDamage),
-    );
+    if (stdDamage > 0) {
+      drawLink(
+        linkBetween(nodeStdDmg, 0, stdMitigated / stdDamage, nodeStdMit, 0, 1),
+        percent(stdMitigated / stdDamage),
+      );
+      drawLink(
+        linkBetween(nodeStdDmg, stdMitigated / stdDamage, 1, nodeStdNonMit, 0, 1),
+        percent(1 - stdMitigated / stdDamage),
+      );
+    }
+    // For every damage type the mitigated part is the top segment of the source
+    // node, so the links to the mitigated endpoints (top of the x=1000 column)
+    // do not cross the links to the non-mitigated nodes below.
     if (isoDamage > 0)
       drawLink(
-        linkBetween(nodeIsoDmg, 0, 1 - isoMitigated / isoDamage, nodeIsoNonMit, 0, 1),
-        percent(1 - isoMitigated / isoDamage),
+        linkBetween(nodeIsoDmg, 0, isoMitigated / isoDamage, nodeIsoMit, 0, 1),
+        percent(isoMitigated / isoDamage),
       );
     if (isoDamage > 0)
       drawLink(
-        linkBetween(nodeIsoDmg, 1 - isoMitigated / isoDamage, 1, nodeIsoMit, 0, 1),
-        percent(isoMitigated / isoDamage),
+        linkBetween(nodeIsoDmg, isoMitigated / isoDamage, 1, nodeIsoNonMit, 0, 1),
+        percent(1 - isoMitigated / isoDamage),
+      );
+    if (polaronDamage > 0)
+      drawLink(
+        linkBetween(
+          nodePolDmg,
+          0,
+          polaronMitigated / polaronDamage,
+          nodePolMit,
+          0,
+          1,
+        ),
+        percent(polaronMitigated / polaronDamage),
+      );
+    if (polaronDamage > 0)
+      drawLink(
+        linkBetween(
+          nodePolDmg,
+          polaronMitigated / polaronDamage,
+          1,
+          nodePolNonMit,
+          0,
+          1,
+        ),
+        percent(1 - polaronMitigated / polaronDamage),
+      );
+    if (infusionDamage > 0)
+      drawLink(
+        linkBetween(
+          nodeInfDmg,
+          0,
+          infusionMitigated / infusionDamage,
+          nodeInfMit,
+          0,
+          1,
+        ),
+        percent(infusionMitigated / infusionDamage),
+      );
+    if (infusionDamage > 0)
+      drawLink(
+        linkBetween(
+          nodeInfDmg,
+          infusionMitigated / infusionDamage,
+          1,
+          nodeInfNonMit,
+          0,
+          1,
+        ),
+        percent(1 - infusionMitigated / infusionDamage),
       );
 
     drawNode(nodeStdMit, `${shortNumber(stdMitigated)}`, `std mitigated`);
-    drawNode(nodeStdNonMit, `${shortNumber(stdDamage - stdMitigated)}`, `non mitigated`);
+    drawNode(nodeStdNonMit, `${shortNumber(stdNonMitigated)}`, `non mitigated`);
     if (isoDamage > 0)
-      drawNode(nodeIsoNonMit, `${shortNumber(isoDamage - isoMitigated)}`, `non mitigated`);
+      drawNode(nodeIsoNonMit, `${shortNumber(isoNonMitigated)}`, `non mitigated`);
     if (isoDamage > 0) drawNode(nodeIsoMit, `${shortNumber(isoMitigated)}`, `iso mitigated`);
+    if (polaronDamage > 0)
+      drawNode(nodePolNonMit, `${shortNumber(polaronNonMitigated)}`, `non mitigated`);
+    if (polaronDamage > 0)
+      drawNode(nodePolMit, `${shortNumber(polaronMitigated)}`, `polaron mitigated`);
+    if (infusionDamage > 0)
+      drawNode(nodeInfNonMit, `${shortNumber(infusionNonMitigated)}`, `non mitigated`);
+    if (infusionDamage > 0)
+      drawNode(nodeInfMit, `${shortNumber(infusionMitigated)}`, `infusion mitigated`);
 
-    const nonMitigatedLM =
-      (stdDamage - stdMitigated) / (stdDamage - stdMitigated + isoDamage - isoMitigated);
-    drawLink(linkBetween(nodeStdNonMit, 0, 1, nodeNonMit, 0, nonMitigatedLM), "");
-    if (isoDamage > 0)
-      drawLink(linkBetween(nodeIsoNonMit, 0, 1, nodeNonMit, nonMitigatedLM, 1), "");
+    // All non-mitigated parts flow into the total, as proportional segments
+    if (nonMitigated > 0) {
+      const f1 = stdNonMitigated / nonMitigated;
+      const f2 = f1 + isoNonMitigated / nonMitigated;
+      const f3 = f2 + polaronNonMitigated / nonMitigated;
+      drawLink(linkBetween(nodeStdNonMit, 0, 1, nodeNonMit, 0, f1), "");
+      if (isoNonMitigated > 0)
+        drawLink(linkBetween(nodeIsoNonMit, 0, 1, nodeNonMit, f1, f2), "");
+      if (polaronNonMitigated > 0)
+        drawLink(linkBetween(nodePolNonMit, 0, 1, nodeNonMit, f2, f3), "");
+      if (infusionNonMitigated > 0)
+        drawLink(linkBetween(nodeInfNonMit, 0, 1, nodeNonMit, f3, 1), "");
+    }
 
     drawNode(nodeNonMit, `${shortNumber(nonMitigated)}`, `non mitigated`);
 
-    const nonMitigatedRM = shpDamage / nonMitigated;
-    drawLink(
-      linkBetween(nodeNonMit, 0, nonMitigatedRM, nodeShp, 0, 1),
-      percent(shpDamage / nonMitigated),
-    );
-    drawLink(
-      linkBetween(nodeNonMit, nonMitigatedRM, 1, nodeHhp, 0, 1),
-      percent(hhpDamage / nonMitigated),
-    );
+    if (nonMitigated > 0) {
+      const nonMitigatedRM = shpDamage / nonMitigated;
+      drawLink(
+        linkBetween(nodeNonMit, 0, nonMitigatedRM, nodeShp, 0, 1),
+        percent(shpDamage / nonMitigated),
+      );
+      drawLink(
+        linkBetween(nodeNonMit, nonMitigatedRM, 1, nodeHhp, 0, 1),
+        percent(hhpDamage / nonMitigated),
+      );
+    }
 
     drawNode(nodeShp, `${shortNumber(shpDamage)}`, `shp dmg`);
     drawNode(nodeHhp, `${shortNumber(hhpDamage)}`, `hhp dmg`);
+
+    // Draw links first, then nodes, so link areas never cover the nodes
+    pendingLinks.forEach((draw) => draw());
+    pendingNodes.forEach((draw) => draw());
   }, [currentShip]);
 
   return (

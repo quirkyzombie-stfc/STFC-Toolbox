@@ -244,23 +244,43 @@ function parseAttack(
     input.readLiteral(BattleLogEvents.END_ATTACK);
     return result;
   } else if (target >= 0) {
+    input.read(); // target
+    const accuracy = input.read();
+    const dodge = input.read();
+    const missed = input.read();
+    const crit = input.read() === 1;
+    const damage_taken_hull = input.read();
+    const remaining_hull = input.read();
+    const damage_taken_shield = input.read();
+    const remaining_shield = input.read();
+    const damage_std_mitigated = input.read();
+    const damage_iso_unmitigated = input.read();
+    const damage_iso_mitigated = input.read();
+    // Logs from before August 2024 do not have the apex mitigation field.
+    // In that case the list of numbers is ended directly by a trigger block or END_ATTACK.
+    const nextBeforeApex = input.peek();
+    const damage_apex_mitigated =
+      nextBeforeApex !== BattleLogEvents.END_ATTACK &&
+      nextBeforeApex !== BattleLogEvents.OFFICER_ABILITIES_FIRING
+        ? input.read()
+        : 0;
     const result: CombatLogRoundEventAttack = {
       type: "attack",
       ship: subject,
       weapon: weapon,
-      target: input.read(),
-      accuracy: input.read(),
-      dodge: input.read(),
-      missed: input.read(),
-      crit: input.read() === 1,
-      damage_taken_hull: input.read(),
-      remaining_hull: input.read(),
-      damage_taken_shield: input.read(),
-      remaining_shield: input.read(),
-      damage_std_mitigated: input.read(),
-      damage_iso_unmitigated: input.read(),
-      damage_iso_mitigated: input.read(),
-      damage_apex_mitigated: input.read(),
+      target: target,
+      accuracy: accuracy,
+      dodge: dodge,
+      missed: missed,
+      crit: crit,
+      damage_taken_hull: damage_taken_hull,
+      remaining_hull: remaining_hull,
+      damage_taken_shield: damage_taken_shield,
+      remaining_shield: remaining_shield,
+      damage_std_mitigated: damage_std_mitigated,
+      damage_iso_unmitigated: damage_iso_unmitigated,
+      damage_iso_mitigated: damage_iso_mitigated,
+      damage_apex_mitigated: damage_apex_mitigated,
       damage_std_crit_mitigated: 0,
       damage_iso_crit_mitigated: 0,
       damage_polaron_unmitigated: 0,
